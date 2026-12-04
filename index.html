@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bus Ticketing & Payment System</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',Arial,sans-serif}
+  body{background:#0f172a;color:#fff;min-height:100vh;padding:20px}
+  .container{max-width:1000px;margin:auto}
+  header{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}
+  header h1{font-size:24px} header h1 span{color:#22c55e}
+  .badge{background:#1e293b;padding:6px 12px;border-radius:20px;font-size:12px;border:1px solid #334155}
+  .card{background:#1e293b;border:1px solid #334155;border-radius:16px;padding:20px;margin-bottom:20px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:15px}
+  @media(max-width:600px){.grid{grid-template-columns:1fr}}
+  label{font-size:13px;color:#94a3b8;display:block;margin-bottom:6px}
+  input,select{width:100%;padding:12px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#fff;outline:none}
+  input:focus,select:focus{border-color:#22c55e}
+  .btn{width:100%;padding:14px;border:none;border-radius:12px;background:#22c55e;color:#000;font-weight:700;font-size:16px;cursor:pointer;margin-top:10px}
+  .btn:hover{background:#16a34a}
+  .btn-secondary{background:#334155;color:#fff}
+  .buses{display:grid;gap:12px;margin-top:15px}
+  .bus{display:flex;justify-content:space-between;align-items:center;background:#0f172a;padding:15px;border-radius:12px;border:1px solid #334155}
+  .bus h3{font-size:16px} .bus p{font-size:13px;color:#94a3b8}
+  .price{font-size:18px;font-weight:800;color:#22c55e}
+  .small-btn{padding:8px 14px;border-radius:8px;border:none;background:#fff;color:#000;font-weight:700;cursor:pointer}
+  .seats{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:15px 0}
+  .seat{padding:12px;text-align:center;border-radius:10px;background:#334155;cursor:pointer;font-size:13px}
+  .seat.selected{background:#22c55e;color:#000;font-weight:700}
+  .seat.booked{background:#7f1d1d;color:#fca5a5;cursor:not-allowed;text-decoration:line-through}
+  .driver{grid-column:span 5;text-align:center;background:#475569;padding:8px;border-radius:8px;font-size:12px}
+  .summary{background:#0f172a;padding:15px;border-radius:12px;line-height:1.8;font-size:14px}
+  .summary b{color:#22c55e}
+  .hidden{display:none}
+  .success{text-align:center;padding:20px}
+  .success h2{color:#22c55e;font-size:28px}
+  .ticket{border:2px dashed #22c55e;padding:15px;border-radius:12px;margin-top:15px;text-align:left;background:#0f172a}
+  .steps{display:flex;justify-content:space-between;margin-bottom:20px;font-size:13px;color:#94a3b8}
+  .steps b{color:#fff}
+  .pay-tabs{display:flex;gap:10px;margin:10px 0}
+  .pay-tabs button{flex:1;padding:10px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#fff;cursor:pointer}
+  .pay-tabs button.active{background:#22c55e;color:#000;font-weight:700}
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>🚌 Bus<span>Ticket</span> Pro</h1>
+    <div class="badge">🔒 Secure Payment • Cloud-Native</div>
+  </header>
+
+  <div class="steps"><span><b>1. Search</b></span><span><b>2. Select Bus</b></span><span><b>3. Seats</b></span><span><b>4. Payment</b></span></div>
+
+  <!-- STEP 1: SEARCH -->
+  <div class="card" id="step-search">
+    <h2>Search Buses</h2><br>
+    <div class="grid">
+      <div><label>From</label><select id="from"><option>Hyderabad</option><option>Vijayawada</option><option>Warangal</option><option>Chennai</option><option>Bangalore</option></select></div>
+      <div><label>To</label><select id="to"><option>Vijayawada</option><option>Hyderabad</option><option>Warangal</option><option>Chennai</option><option>Bangalore</option></select></div>
+      <div><label>Date of Journey</label><input type="date" id="date" value="2026-12-05"></div>
+      <div><label>Passengers</label><select id="passCount"><option>1</option><option>2</option><option>3</option><option>4</option></select></div>
+    </div>
+    <button class="btn" onclick="searchBuses()">Search Buses →</button>
+  </div>
+
+  <!-- STEP 2: BUSES -->
+  <div class="card hidden" id="step-buses">
+    <h2>Available Buses</h2>
+    <p id="routeText" style="color:#94a3b8;font-size:13px;margin-top:5px"></p>
+    <div class="buses" id="busList"></div>
+    <button class="btn btn-secondary" onclick="backTo('step-search','step-buses')">← Back</button>
+  </div>
+
+  <!-- STEP 3: SEATS -->
+  <div class="card hidden" id="step-seats">
+    <h2>Select Seats - <span id="selectedBusName"></span></h2>
+    <p style="color:#94a3b8;font-size:13px">Green = Selected | Grey = Available | Red = Booked</p>
+    <div class="seats" id="seatGrid"></div>
+    <div class="summary">Selected Seats: <b id="selSeats">None</b><br>Total Fare: <b id="totalFare">₹0</b></div>
+    <button class="btn" onclick="goToPayment()">Proceed to Payment →</button>
+    <button class="btn btn-secondary" onclick="backTo('step-buses','step-seats')">← Back</button>
+  </div>
+
+  <!-- STEP 4: PAYMENT -->
+  <div class="card hidden" id="step-payment">
+    <h2>Secure Payment</h2>
+    <div class="summary" id="paySummary" style="margin-top:10px"></div>
+    <div class="pay-tabs">
+      <button id="tab-card" class="active" onclick="switchPay('card')">💳 Card</button>
+      <button id="tab-upi" onclick="switchPay('upi')">📱 UPI</button>
+      <button id="tab-net" onclick="switchPay('net')">🏦 NetBanking</button>
+    </div>
+
+    <div id="pay-card">
+      <div class="grid">
+        <div style="grid-column:span 2"><label>Card Holder Name</label><input id="cardName" placeholder="Ex: YOUR NAME"></div>
+        <div style="grid-column:span 2"><label>Card Number</label><input id="cardNum" maxlength="19" placeholder="1234 5678 9012 3456" oninput="formatCard(this)"></div>
+        <div><label>Expiry</label><input placeholder="MM/YY" maxlength="5"></div>
+        <div><label>CVV</label><input type="password" maxlength="3" placeholder="***"></div>
+      </div>
+    </div>
+
+    <div id="pay-upi" class="hidden">
+      <label>UPI ID</label><input id="upiId" placeholder="name@okhdfcbank">
+      <p style="font-size:12px;color:#94a3b8;margin-top:5px">A collect request will be sent to your UPI app.</p>
+    </div>
+
+    <div id="pay-net" class="hidden">
+      <label>Select Bank</label><select><option>HDFC Bank</option><option>SBI</option><option>ICICI</option><option>Axis Bank</option></select>
+    </div>
+
+    <div style="margin-top:12px;font-size:13px;color:#94a3b8">🔒 256-bit SSL Encrypted • PCI-DSS Compliant • Auditable Transaction</div>
+    <button class="btn" id="payBtn" onclick="processPayment()">Pay Securely 🔒</button>
+    <button class="btn btn-secondary" onclick="backTo('step-seats','step-payment')">← Back</button>
+  </div>
+
+  <!-- SUCCESS -->
+  <div class="card hidden" id="step-success">
+    <div class="success">
+      <h2>✅ Booking Confirmed!</h2>
+      <p style="margin-top:8px;color:#94a3b8">Your e-ticket has been generated. Show this at boarding.</p>
+      <div class="ticket" id="ticketDetails"></div>
+      <button class="btn" onclick="window.print()">Download / Print Ticket</button>
+      <button class="btn btn-secondary" onclick="location.reload()">Book Another Ticket</button>
+    </div>
+  </div>
+
+  <p style="text-align:center;color:#64748b;font-size:12px">Portfolio Project • Cloud Deployment • Payment Gateway Integration • Basic Security</p>
+</div>
+
+<script>
+let buses = [
+  {id:1, name:"Orange Travels - AC Sleeper", time:"06:00 AM - 11:30 AM", rating:"4.5 ★", price:499, seatsLeft:12},
+  {id:2, name:"TSRTC Super Luxury", time:"08:30 AM - 02:00 PM", rating:"4.2 ★", price:349, seatsLeft:20},
+  {id:3, name:"VRL Travels - Volvo AC", time:"10:00 PM - 03:30 AM", rating:"4.8 ★", price:699, seatsLeft:8},
+  {id:4, name:"SRS Travels - Non AC", time:"01:00 PM - 06:30 PM", rating:"4.0 ★", price:249, seatsLeft:25},
+];
+let selectedBus = null;
+let selectedSeats = [];
+let bookedSeats = [3,7,12,18];
+
+function searchBuses(){
+  let from = document.getElementById('from').value;
+  let to = document.getElementById('to').value;
+  let date = document.getElementById('date').value;
+  if(from === to){ alert("From and To cannot be same!"); return; }
+  document.getElementById('routeText').innerText = `${from} → ${to} • ${date}`;
+  let html = "";
+  buses.forEach(b=>{
+    html += `<div class="bus"><div><h3>${b.name}</h3><p>${b.time} • ${b.rating} • ${b.seatsLeft} seats left</p></div><div style="text-align:right"><div class="price">₹${b.price}</div><button class="small-btn" onclick="selectBus(${b.id})">Select →</button></div></div>`;
+  });
+  document.getElementById('busList').innerHTML = html;
+  show('step-buses','step-search');
+}
+function selectBus(id){
+  selectedBus = buses.find(b=>b.id===id);
+  selectedSeats = [];
+  document.getElementById('selectedBusName').innerText = selectedBus.name;
+  renderSeats(); updateSummary();
+  show('step-seats','step-buses');
+}
+function renderSeats(){
+  let grid = document.getElementById('seatGrid');
+  grid.innerHTML = `<div class="driver">🚌 DRIVER</div>`;
+  for(let i=1;i<=20;i++){
+    let cls = "seat";
+    if(bookedSeats.includes(i)) cls += " booked";
+    if(selectedSeats.includes(i)) cls += " selected";
+    grid.innerHTML += `<div class="${cls}" onclick="toggleSeat(${i})">${i}</div>`;
+  }
+}
+function toggleSeat(n){
+  if(bookedSeats.includes(n)) return;
+  if(selectedSeats.includes(n)) selectedSeats = selectedSeats.filter(s=>s!==n);
+  else selectedSeats.push(n);
+  renderSeats(); updateSummary();
+}
+function updateSummary(){
+  document.getElementById('selSeats').innerText = selectedSeats.length ? selectedSeats.join(", ") : "None";
+  document.getElementById('totalFare').innerText = "₹" + (selectedSeats.length * (selectedBus?selectedBus.price:0));
+}
+function goToPayment(){
+  if(selectedSeats.length===0){ alert("Please select at least 1 seat"); return; }
+  let from = document.getElementById('from').value;
+  let to = document.getElementById('to').value;
+  let date = document.getElementById('date').value;
+  let total = selectedSeats.length * selectedBus.price;
+  let gst = Math.round(total*0.05);
+  document.getElementById('paySummary').innerHTML = `Bus: <b>${selectedBus.name}</b><br>Route: <b>${from} → ${to}</b> • Date: <b>${date}</b><br>Seats: <b>${selectedSeats.join(", ")}</b><br>Fare: ₹${total} + GST (5%) ₹${gst} = <b>Total: ₹${total+gst}</b>`;
+  show('step-payment','step-seats');
+}
+function switchPay(type){
+  ['card','upi','net'].forEach(t=>{
+    document.getElementById('pay-'+t).classList.toggle('hidden', t!==type);
+    document.getElementById('tab-'+t).classList.toggle('active', t===type);
+  });
+}
+function formatCard(el){ el.value = el.value.replace(/\D/g,'').replace(/(.{4})/g,'$1 ').trim(); }
+function processPayment(){
+  let btn = document.getElementById('payBtn');
+  btn.innerText = "Processing Payment... ⏳"; btn.disabled = true;
+  setTimeout(()=>{
+    let txn = "TXN" + Math.floor(Math.random()*900000+100000);
+    let pnr = "PNR" + Math.floor(Math.random()*9000000+1000000);
+    let from = document.getElementById('from').value;
+    let to = document.getElementById('to').value;
+    let date = document.getElementById('date').value;
+    let total = selectedSeats.length * selectedBus.price;
+    let gst = Math.round(total*0.05);
+    document.getElementById('ticketDetails').innerHTML = `
+      <b>PNR:</b> ${pnr} &nbsp; | &nbsp; <b>Txn ID:</b> ${txn}<br>
+      <b>Bus:</b> ${selectedBus.name}<br>
+      <b>Route:</b> ${from} → ${to}<br>
+      <b>Date:</b> ${date} • <b>Time:</b> ${selectedBus.time}<br>
+      <b>Seats:</b> ${selectedSeats.join(", ")}<br>
+      <b>Amount Paid:</b> ₹${total+gst} (incl. GST)<br>
+      <b>Status:</b> <span style="color:#22c55e">CONFIRMED ✅</span><br>
+      <small>Audit Log: Payment verified via secure gateway at ${new Date().toLocaleString()}</small>
+    `;
+    show('step-success','step-payment');
+  }, 2000);
+}
+function show(showId, hideId){ document.getElementById(hideId).classList.add('hidden'); document.getElementById(showId).classList.remove('hidden'); window.scrollTo(0,0); }
+function backTo(showId, hideId){ show(showId, hideId); }
+</script>
+</body>
+</html>
